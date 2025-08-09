@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>GammaTon Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <!-- TonConnect SDK -->
+  <script src="https://unpkg.com/@tonconnect/sdk@latest/dist/tonconnect-sdk.min.js"></script>
+  <style>
+    :root {
+      --main-bg: #181e2a;
+      --accent: #4fc3f7;
+      --button-bg: #21283b;
+      --button-active: #3c485e;
+      --coin: #ffe066;
+      --ton: #5cb3ff;
+      --premium: #eabfff;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--main-bg);
+      font-family: 'Montserrat', Arial, sans-serif;
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .top-buttons {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 10;
+    }
+    .top-right {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+    }
+    .circle-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--button-bg);
+      box-shadow: 0 2px 8px #0006;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: none;
+    }
+    .circle-btn:hover { background: var(--button-active); }
+    .circle-btn.energy { color: #ffe066; }
+    .circle-btn.luck { color: #ff7e67; }
+    .circle-btn.premium { color: var(--premium); }
+    .balance-bar {
+      padding: 14px 18px;
+      background: var(--button-bg);
+      border-radius: 14px;
+      margin: 80px 14px 0 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.15rem;
+      box-shadow: 0 2px 8px #0004;
+      gap: 14px;
+    }
+    .balance-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+    }
+    .city-content {
+      padding: 24px 10px 74px 10px;
+      min-height: 320px;
+      transition: opacity 0.5s;
+      opacity: 1;
+      position: relative;
+      z-index: 1;
+    }
+    .tab-content {
+      display: none;
+      transition: opacity 0.5s;
+      opacity: 0;
+      min-height: 320px;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      box-sizing: border-box;
+      background: var(--main-bg);
+      z-index: 2;
+    }
+    .tab-content.active {
+      display: block;
+      opacity: 1;
+      animation: fadeIn 0.5s;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100vw;
+      background: var(--button-bg);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 8px 0;
+      box-shadow: 0 -2px 8px #0004;
+      z-index: 20;
+    }
+    .nav-btn {
+      flex: 1;
+      text-align: center;
+      padding: 8px 0;
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: background 0.18s;
+      border-radius: 6px;
+      margin: 0 4px;
+      font-weight: 600;
+    }
+    .nav-btn.active, .nav-btn:active { background: var(--button-active); }
+    .store-list, .leaderboard-list, .event-list, .exchange-list {
+      margin-top: 18px;
+      padding: 8px;
+      border-radius: 10px;
+      background: #22273f;
+      box-shadow: 0 2px 8px #0002;
+    }
+    .store-item, .leaderboard-user, .event-item, .exchange-item {
+      padding: 10px 0;
+      border-bottom: 1px solid #333;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .store-item:last-child, .leaderboard-user:last-child, .event-item:last-child, .exchange-item:last-child {
+      border-bottom: none;
+    }
+    .store-img {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #111;
+      margin-right: 8px;
+    }
+    .btn-buy, .btn-upgrade, .btn-pay, .btn-exchange {
+      background: var(--accent);
+      color: #181e2a;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.17s;
+      margin-left: 6px;
+    }
+    .btn-buy:active, .btn-upgrade:active, .btn-pay:active, .btn-exchange:active { background: #81d4fa; }
+    .premium-badge {
+      background: var(--premium);
+      color: #222;
+      border-radius: 5px;
+      font-size: 0.8em;
+      padding: 2px 7px;
+      margin-left: 7px;
+      font-weight: bold;
+    }
+    .roulette-modal, .pay-modal, .exchange-modal, .premium-modal {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100vw; height: 100vh;
+      background: #000a;
+      display: flex; justify-content: center; align-items: center;
+      z-index: 100;
+      transition: opacity 0.3s;
+      opacity: 0; pointer-events: none;
+    }
+    .modal.active {
+      opacity: 1; pointer-events: all;
+    }
+    .modal-content {
+      background: #22273f;
+      border-radius: 15px;
+      min-width: 295px;
+      max-width: 95vw;
+      padding: 24px 18px 18px 18px;
+      box-shadow: 0 4px 16px #0006;
+      color: #fff;
+      text-align: center;
+      position: relative;
+    }
+    .modal-header {
+      font-size: 1.3rem;
+      font-weight: bold;
+      margin-bottom: 18px;
+    }
+    .close-modal {
+      position: absolute;
+      top: 12px; right: 18px;
+      font-size: 1.5rem;
+      color: #fff;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    .leaderboard-user.me {
+      color: var(--accent);
+      font-weight: bold;
+    }
+    /* Animations */
+    .btn-buy, .btn-upgrade, .btn-pay, .btn-exchange { transition: box-shadow 0.15s; }
+    .btn-buy:active, .btn-upgrade:active, .btn-pay:active, .btn-exchange:active { box-shadow: 0 2px 8px var(--accent); }
+    .fade { animation: fadeIn 0.5s; }
+    /* Loader */
+    .loader {
+      border: 4px solid #f3f3f3; border-radius: 50%;
+      border-top: 4px solid var(--accent);
+      width: 28px; height: 28px;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    /* Input fields */
+    input[type="number"], input[type="text"] {
+      background: #232b41;
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 1.1em;
+      margin-bottom: 8px;
+      width: 70%;
+      text-align: center;
+    }
+    .tab-title {
+      font-size: 1.35rem;
+      font-weight: bold;
+      text-align: center;
+      margin: 18px 0 6px 0;
+    }
+    /* For mobile */
+    @media (max-width: 600px) {
+      .modal-content { min-width: 90vw; max-width: 97vw; }
+      .balance-bar { flex-direction: column; align-items: flex-start; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Верхние кнопки -->
+  <div class="top-buttons">
+    <button class="circle-btn energy" id="btn-energy" title="Рулетка энергии">⚡</button>
+    <button class="circle-btn luck" id="btn-luck" title="Рулетка удачи">🎰</button>
+  </div>
+  <div class="top-right">
+    <button class="circle-btn premium" id="btn-premium" title="Премиум">👑</button>
+  </div>
+  <!-- Баланс пользователя -->
+  <div class="balance-bar" id="balance-bar">
+    <div class="balance-item"><span id="energy-balance">0</span> ⚡ Энергия</div>
+    <div class="balance-item"><span id="gamma-balance">0</span> 🟡 Gamma Coin</div>
+    <div class="balance-item"><span id="ton-balance">0</span> <span style="color:var(--ton);font-weight:bold;">TON</span></div>
+    <div class="balance-item" id="premium-status"></div>
+  </div>
+  <!-- Основные вкладки -->
+  <div class="city-content tab-content active" id="tab-city">
+    <div class="tab-title">Ваш город</div>
+    <div id="city-buildings"></div>
+    <div id="city-earn-hint" style="margin-top:14px;color:#aaa;"></div>
+  </div>
+  <div class="tab-content" id="tab-store">
+    <div class="tab-title">Магазин зданий</div>
+    <div class="store-list" id="store-list"></div>
+  </div>
+  <div class="tab-content" id="tab-events">
+    <div class="tab-title">Ивенты</div>
+    <div class="event-list" id="event-list">
+      <div class="event-item">Нет активных ивентов.</div>
+    </div>
+  </div>
+  <div class="tab-content" id="tab-leaderboard">
+    <div class="tab-title">Лидерборд</div>
+    <div class="leaderboard-list" id="leaderboard-list"></div>
+  </div>
+  <div class="tab-content" id="tab-exchange">
+    <div class="tab-title">Обмен и баланс</div>
+    <div class="exchange-list" id="exchange-list"></div>
+    <div class="exchange-item" style="margin-top:10px;">
+      <button class="btn-exchange" id="btn-withdraw">Вывести TON</button>
+      <button class="btn-exchange" id="btn-deposit">Пополнить TON</button>
+    </div>
+  </div>
+  <!-- Нижняя навигация -->
+  <nav class="bottom-nav">
+    <button class="nav-btn" id="nav-events">Ивенты</button>
+    <button class="nav-btn" id="nav-store">Магазин</button>
+    <button class="nav-btn active" id="nav-city">Город</button>
+    <button class="nav-btn" id="nav-leaderboard">Лидерборд</button>
+    <button class="nav-btn" id="nav-exchange">Обмен</button>
+  </nav>
+  <!-- Модальные окна -->
+  <div class="modal roulette-modal" id="modal-energy">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('modal-energy')">×</button>
+      <div class="modal-header">Рулетка энергии</div>
+      <div id="energy-roulette-result"></div>
+      <button class="btn-pay" id="btn-spin-energy">Крутить</button>
+      <div style="margin-top:10px;color:#aaa;">Крути раз в сутки!</div>
+    </div>
+  </div>
+  <div class="modal roulette-modal" id="modal-luck">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('modal-luck')">×</button>
+      <div class="modal-header">Рулетка удачи</div>
+      <div id="luck-roulette-result"></div>
+      <button class="btn-pay" id="btn-spin-luck">Крутить за 1 TON</button>
+      <div style="margin-top:10px;color:#aaa;">99% шанс от 0.5 до 1 TON, 1% больше 1 TON</div>
+    </div>
+  </div>
+  <div class="modal premium-modal" id="modal-premium">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('modal-premium')">×</button>
+      <div class="modal-header">Премиум статус</div>
+      <div id="premium-modal-content">
+        <div>Премиум на месяц: <span style="color:var(--ton);font-weight:bold;">5 TON</span></div>
+        <div>Премиум навсегда: <span style="color:var(--ton);font-weight:bold;">30 TON</span></div>
+        <button class="btn-pay" id="btn-pay-premium-month">Купить на месяц</button>
+        <button class="btn-pay" id="btn-pay-premium-forever">Купить навсегда</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal pay-modal" id="modal-deposit">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('modal-deposit')">×</button>
+      <div class="modal-header">Пополнить TON</div>
+      <input type="number" id="deposit-amount" min="1" max="100" placeholder="Сумма (TON)">
+      <button class="btn-pay" id="btn-confirm-deposit">Пополнить</button>
+      <div id="deposit-status" style="margin-top:10px;"></div>
+    </div>
+  </div>
+  <div class="modal exchange-modal" id="modal-withdraw">
+    <div class="modal-content">
+      <button class="close-modal" onclick="closeModal('modal-withdraw')">×</button>
+      <div class="modal-header">Вывести TON</div>
+      <input type="text" id="withdraw-address" placeholder="Ваш TON кошелёк">
+      <input type="number" id="withdraw-amount" min="1" max="100" placeholder="Сумма (TON)">
+      <button class="btn-pay" id="btn-confirm-withdraw">Вывести</button>
+      <div id="withdraw-status" style="margin-top:10px;color:#aaa;"></div>
+    </div>
+  </div>
+  <!-- Loader -->
+  <div id="loader" style="display:none;position:fixed;top:48%;left:48%;z-index:9999;">
+    <div class="loader"></div>
+  </div>
+  <!-- Firebase & Game JS -->
+  <script src="game.js"></script>
+</body>
+</html>
